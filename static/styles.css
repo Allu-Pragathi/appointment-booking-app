@@ -1,0 +1,110 @@
+:root {
+  color-scheme: light;
+  --canvas: #f4f6fa;
+  --paper: #fff;
+  --ink: #19283b;
+  --muted: #536579;
+  --line: #dce3ec;
+  --accent: #2559bf;
+  --accent-soft: #eef4ff;
+  --green: #136b4f;
+  --green-soft: #e8f7ef;
+  --red: #9d2937;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--canvas); color: var(--ink); line-height: 1.5; }
+a { color: var(--accent); }
+button, input, select { font: inherit; }
+h1, h2, p, dl { margin: 0; }
+h1 { font-size: clamp(1.8rem, 3.4vw, 2.55rem); letter-spacing: -.035em; line-height: 1.15; }
+h2 { font-size: 1.1rem; letter-spacing: -.015em; }
+:focus-visible { outline: 3px solid #487bde; outline-offset: 3px; }
+
+.shell { width: min(1152px, calc(100% - 64px)); margin-inline: auto; }
+main { padding-block: 38px 52px; }
+.topbar { background: var(--paper); border-bottom: 1px solid var(--line); }
+.topbar-inner { display: flex; align-items: center; justify-content: space-between; min-height: 64px; gap: 18px; }
+.brand { display: inline-flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; font-weight: 700; }
+.brand-mark { position: relative; width: 32px; height: 32px; border-radius: 9px; background: var(--accent); }
+.brand-mark::before { content: ""; position: absolute; inset: 8px 7px; border: 1.5px solid white; border-radius: 3px; }
+.brand-mark::after { content: ""; position: absolute; inset: 13px 8px auto; height: 1.5px; background: white; }
+.timezone, .muted, .date-heading { color: var(--muted); }
+.timezone, .detail { font-size: .83rem; }
+.date-heading { margin-top: 7px; }
+
+.page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
+.date-form label, .field label { display: block; margin-bottom: 6px; font-size: .88rem; font-weight: 650; }
+.date-controls { display: flex; gap: 8px; }
+input, select { width: 100%; min-width: 0; padding: 9px 11px; border: 1px solid #cbd6e3; border-radius: 7px; background: var(--paper); color: var(--ink); }
+.date-controls input { width: auto; }
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 15px; border: 1px solid transparent; border-radius: 7px; font-weight: 650; white-space: nowrap; cursor: pointer; }
+.button.primary { background: var(--accent); color: white; }
+.button.primary:hover { background: #1948a4; }
+.button.secondary { border-color: #cbd6e3; background: var(--paper); color: var(--ink); }
+.button.secondary:hover { border-color: #a6b8cc; background: #f8fafd; }
+.button.danger { border-color: #e6c6cb; background: var(--paper); color: var(--red); }
+.button.danger:hover { background: #fff2f3; }
+
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
+.metric, .card { border: 1px solid var(--line); border-radius: 13px; background: var(--paper); }
+.metric { padding: 15px 18px; }
+.metric dt { color: var(--muted); font-size: .88rem; font-weight: 650; }
+.metric dd { margin: 3px 0 0; font-size: 1.85rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.metric.available { background: #eef8f3; border-color: #d0e8db; }
+.metric.available dd { color: var(--green); }
+
+.schedule-layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.card { min-width: 0; padding: 20px; }
+.card-heading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 15px; }
+.slot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; padding: 0; margin: 0; list-style: none; }
+.slot { display: flex; flex-direction: column; padding: 8px 11px; min-height: 60px; border: 1px solid var(--line); border-radius: 8px; background: #f5f7fa; color: var(--muted); text-decoration: none; }
+.slot.is-available { background: var(--paper); color: var(--ink); }
+.slot.is-available:hover, .slot.is-selected { border-color: #8faee6; background: var(--accent-soft); }
+.slot-time, .table-time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.slot-state { color: var(--muted); font-size: .76rem; }
+.slot.is-available .slot-state { color: var(--green); }
+.stacked-form { display: grid; gap: 13px; }
+.stacked-form .button { margin-top: 3px; }
+.notice { padding: 11px 13px; border: 1px solid; border-radius: 8px; margin-bottom: 14px; font-size: .91rem; }
+.notice.success { color: var(--green); background: var(--green-soft); border-color: #c6e8d6; }
+.notice.error { color: var(--red); background: #fff0f1; border-color: #ecc8cd; }
+.empty { padding-block: 4px 2px; }
+
+.bookings { margin-top: 18px; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; text-align: left; font-size: .9rem; }
+th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); background: #f5f7fa; font-size: .8rem; }
+tbody tr:last-child td { border-bottom: 0; }
+.status { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: .77rem; font-weight: 650; }
+.status.booked { color: var(--green); background: var(--green-soft); }
+.status.cancelled { color: #5c4050; background: #f4ebef; }
+.back-link { display: inline-block; margin-bottom: 14px; font-weight: 650; }
+.details-heading { margin-bottom: 20px; }
+.details-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.booking-details { display: grid; gap: 12px; }
+.booking-details > div { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 8px; }
+.booking-details dt { font-weight: 650; color: var(--muted); }
+.booking-details dd { margin: 0; overflow-wrap: anywhere; }
+.cancel-form { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.cancel-form .button { width: 100%; }
+
+@media (max-width: 760px) {
+  .shell { width: calc(100% - 32px); }
+  main { padding-block: 25px 36px; }
+  .page-heading { align-items: flex-start; flex-direction: column; gap: 16px; }
+  .schedule-layout { grid-template-columns: minmax(0, 1fr); }
+  .metrics { gap: 8px; }
+  .metric { padding: 11px; }
+  .metric dd { font-size: 1.45rem; }
+  .card { padding: 15px; }
+}
+
+@media (max-width: 390px) {
+  .brand { gap: 8px; font-size: .86rem; }
+  .timezone { font-size: .72rem; text-align: right; }
+  .slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  th, td { padding-inline: 7px; }
+}

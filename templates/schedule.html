@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>Appointment schedule</h1>
+    <p class="date-heading">{{ day.strftime('%A, %d %B %Y') }}</p>
+  </div>
+  <form class="date-form" method="get" action="{{ url_for('schedule') }}">
+    <label for="schedule-date">Schedule date</label>
+    <div class="date-controls">
+      <input id="schedule-date" type="date" name="date" value="{{ day.isoformat() }}" required>
+      <button class="button secondary" type="submit">View day</button>
+    </div>
+  </form>
+</div>
+
+{% if message %}<p class="notice success" role="status">{{ message }}</p>{% endif %}
+
+<dl class="metrics" aria-label="Daily appointment report">
+  <div class="metric"><dt>Booked</dt><dd>{{ totals.booked }}</dd></div>
+  <div class="metric available"><dt>Open slots</dt><dd>{{ available_slots|length }}</dd></div>
+  <div class="metric"><dt>Cancelled</dt><dd>{{ totals.cancelled }}</dd></div>
+</dl>
+
+<div class="schedule-layout">
+  <section class="card" aria-labelledby="slots-heading">
+    <div class="card-heading">
+      <h2 id="slots-heading">Time slots</h2>
+      <span class="muted detail">30-minute appointments</span>
+    </div>
+    <ul class="slot-grid">
+      {% for slot, state in availability.items() %}
+      <li>
+        {% if state == 'Available' %}
+        <a class="slot is-available{% if selected == slot %} is-selected{% endif %}"
+           href="{{ url_for('schedule', date=day.isoformat(), slot=slot, _anchor='booking-form') }}"
+           aria-label="Book {{ slot }}">
+          <span class="slot-time">{{ slot }}</span><span class="slot-state">Available</span>
+        </a>
+        {% else %}
+        <div class="slot">
+          <span class="slot-time">{{ slot }}</span><span class="slot-state">{{ state }}</span>
+        </div>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="card" id="booking-form" aria-labelledby="book-heading">
+    <div class="card-heading"><h2 id="book-heading">New booking</h2></div>
+    {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+    {% if available_slots %}
+    <form method="post" action="{{ url_for('book_appointment', _anchor='booking-form') }}" class="stacked-form">
+      <input type="hidden" name="date" value="{{ day.isoformat() }}">
+      <div class="field">
+        <label for="attendee">Attendee name</label>
+        <input id="attendee" name="attendee" value="{{ attendee }}" placeholder="Enter a name" minlength="2" maxlength="80" required>
+      </div>
+      <div class="field">
+        <label for="slot">Time slot</label>
+        <select id="slot" name="slot" required>
+          <option value="">Choose a time</option>
+          {% for slot in available_slots %}
+          <option value="{{ slot }}" {% if selected == slot %}selected{% endif %}>{{ slot }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="button primary" type="submit">Book appointment</button>
+    </form>
+    {% else %}
+    <p class="muted empty">Choose another date to find an available slot.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card bookings" aria-labelledby="bookings-heading">
+  <div class="card-heading"><h2 id="bookings-heading">Bookings for this day</h2></div>
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Time</th><th scope="col">Attendee</th><th scope="col">Status</th><th scope="col">Details</th></tr></thead>
+      <tbody>
+        {% for booking in rows %}
+        <tr>
+          <td class="table-time">{{ booking.slot }}</td>
+          <td>{{ booking.attendee }}</td>
+          <td><span class="status {{ booking.status|lower }}">{{ booking.status }}</span></td>
+          <td><a href="{{ url_for('manage_booking', booking_id=booking.id) }}" aria-label="View booking for {{ booking.attendee }} at {{ booking.slot }}">View</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted empty">There are no bookings for this day.</p>
+  {% endif %}
+</section>
+{% endblock %}

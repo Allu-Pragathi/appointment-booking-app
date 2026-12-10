@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Booking details | Appointment Manager{% endblock %}
+
+{% block content %}
+<a class="back-link" href="{{ url_for('schedule', date=booking.booking_date) }}">Back to schedule</a>
+<div class="page-heading details-heading"><h1>Booking details</h1></div>
+
+<div class="schedule-layout details-layout">
+  <section class="card" aria-labelledby="current-heading">
+    <div class="card-heading"><h2 id="current-heading">Appointment</h2></div>
+    <dl class="booking-details">
+      <div><dt>Attendee</dt><dd>{{ booking.attendee }}</dd></div>
+      <div><dt>Date</dt><dd>{{ booking.booking_date }}</dd></div>
+      <div><dt>Time</dt><dd>{{ booking.slot }}</dd></div>
+      <div><dt>Status</dt><dd><span class="status {{ booking.status|lower }}">{{ booking.status }}</span></dd></div>
+    </dl>
+  </section>
+
+  {% if editable or error %}
+  <section class="card" aria-labelledby="manage-heading">
+    <div class="card-heading"><h2 id="manage-heading">Manage appointment</h2></div>
+    {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+    {% if editable %}
+    <form class="stacked-form" method="post" action="{{ url_for('reschedule_booking', booking_id=booking.id) }}">
+      <div class="field">
+        <label for="new-date">Appointment date</label>
+        <input id="new-date" type="date" name="date" min="{{ today.isoformat() }}" value="{{ day }}" required>
+      </div>
+      <div class="field">
+        <label for="new-slot">Time slot</label>
+        <select id="new-slot" name="slot" required>
+          {% for slot in slots %}
+          <option value="{{ slot }}" {% if selected == slot %}selected{% endif %}>{{ slot }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="button primary" type="submit">Save new time</button>
+    </form>
+    <form class="cancel-form" method="post" action="{{ url_for('cancel_booking', booking_id=booking.id) }}">
+      <button class="button danger" type="submit">Cancel appointment</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
