@@ -15,6 +15,10 @@ Open [the appointment schedule](http://127.0.0.1:5000). Choose today or a later 
 
 To add fictional bookings for tomorrow, run `python -m flask --app app seed-demo` from a second terminal in the same folder. Open the URL printed by the command.
 
+## Deploy on Vercel
+
+Import this repository using Vercel's Flask framework preset. Connect a Turso database to the project through the Vercel Marketplace and enable it for the Production environment. The app reads the `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` environment variables, creates the booking table and unique index on first use, and stores hosted bookings in Turso. Local runs use SQLite when those variables are absent.
+
 ## How it works
 
 - **Flask** receives the form input, checks the date, time and name, then renders the schedule and booking details.

@@ -1,3 +1,6 @@
 __pycache__/
 .venv/
 instance/
+.vercel/
+.env
+.env.*

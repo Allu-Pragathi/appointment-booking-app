@@ -1,9 +1,11 @@
-import sqlite3
 from datetime import date, datetime, time, timedelta, timezone
+from functools import cache
 from pathlib import Path
 
 import click
-from flask import Flask, abort, g, redirect, render_template, request, url_for
+from flask import Flask, abort, redirect, render_template, request, url_for
+
+from storage import StorageUnavailable, create_executor
 
 
 LOCAL_TIMEZONE = timezone(timedelta(hours=5, minutes=30), "IST")
@@ -16,18 +18,17 @@ MESSAGES = {
     "rescheduled": "Appointment rescheduled.",
     "cancelled": "Appointment cancelled. The slot is available again.",
 }
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS bookings (
-    id INTEGER PRIMARY KEY,
-    attendee TEXT NOT NULL CHECK (length(attendee) BETWEEN 2 AND 80),
-    booking_date TEXT NOT NULL,
-    slot TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'Booked' CHECK (status IN ('Booked', 'Cancelled'))
-);
-
-CREATE UNIQUE INDEX IF NOT EXISTS one_active_booking_per_slot
-    ON bookings (booking_date, slot) WHERE status = 'Booked';
-"""
+SCHEMA = (
+    """CREATE TABLE IF NOT EXISTS bookings (
+        id INTEGER PRIMARY KEY,
+        attendee TEXT NOT NULL CHECK (length(attendee) BETWEEN 2 AND 80),
+        booking_date TEXT NOT NULL,
+        slot TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'Booked' CHECK (status IN ('Booked', 'Cancelled'))
+    )""",
+    """CREATE UNIQUE INDEX IF NOT EXISTS one_active_booking_per_slot
+        ON bookings (booking_date, slot) WHERE status = 'Booked'""",
+)
 
 
 def local_now():
@@ -54,32 +55,32 @@ def validate_slot(day, slot):
 
 
 def create_app(database_path=None):
-    app = Flask(__name__)
+    return configure_app(Flask(__name__), database_path)
+
+
+def configure_app(app, database_path=None):
+    app.static_folder = "public/static"
+    local_only = database_path is not None
     database_path = Path(database_path or Path(app.instance_path) / "appointments.sqlite3")
-    database_path.parent.mkdir(parents=True, exist_ok=True)
 
+    @cache
     def database():
-        if "database" not in g:
-            g.database = sqlite3.connect(database_path)
-            g.database.row_factory = sqlite3.Row
-        return g.database
+        execute = create_executor(database_path, local_only=local_only)
+        for statement in SCHEMA:
+            execute(statement)
+        return execute
 
-    @app.teardown_appcontext
-    def close_database(_error):
-        connection = g.pop("database", None)
-        if connection is not None:
-            connection.close()
-
-    with app.app_context():
-        database().executescript(SCHEMA)
+    @app.errorhandler(StorageUnavailable)
+    def storage_error(error):
+        return str(error), 503
 
     def get_booking(booking_id):
-        booking = database().execute(
+        rows = database()(
             "SELECT * FROM bookings WHERE id = ?", (booking_id,)
-        ).fetchone()
-        if booking is None:
+        )
+        if not rows:
             abort(404)
-        return booking
+        return rows[0]
 
     def is_upcoming(booking):
         return booking["status"] == "Booked" and appointment_time(
@@ -87,19 +88,14 @@ def create_app(database_path=None):
         ) > local_now()
 
     def show_schedule(day, selected="", attendee="", error=None, status=200):
-        connection = database()
-        with connection:
-            connection.execute("BEGIN")
-            rows = connection.execute(
-                "SELECT * FROM bookings WHERE booking_date = ? ORDER BY slot, id",
-                (day.isoformat(),),
-            ).fetchall()
-            totals = connection.execute(
-                """SELECT COUNT(CASE WHEN status = 'Booked' THEN 1 END) AS booked,
-                          COUNT(CASE WHEN status = 'Cancelled' THEN 1 END) AS cancelled
-                     FROM bookings WHERE booking_date = ?""",
-                (day.isoformat(),),
-            ).fetchone()
+        rows = database()(
+            """SELECT *,
+                      COUNT(CASE WHEN status = 'Booked' THEN 1 END) OVER () AS booked,
+                      COUNT(CASE WHEN status = 'Cancelled' THEN 1 END) OVER () AS cancelled
+               FROM bookings WHERE booking_date = ? ORDER BY slot, id""",
+            (day.isoformat(),),
+        )
+        totals = rows[0] if rows else {"booked": 0, "cancelled": 0}
         booked_slots = {row["slot"] for row in rows if row["status"] == "Booked"}
         now = local_now()
         availability = {}
@@ -133,14 +129,13 @@ def create_app(database_path=None):
         if error:
             return show_schedule(day, slot, attendee, error, 400)
 
-        connection = database()
-        try:
-            with connection:
-                connection.execute(
-                    "INSERT INTO bookings (attendee, booking_date, slot) VALUES (?, ?, ?)",
-                    (attendee, day.isoformat(), slot),
-                )
-        except sqlite3.IntegrityError:
+        inserted = database()(
+            """INSERT INTO bookings (attendee, booking_date, slot) VALUES (?, ?, ?)
+               ON CONFLICT (booking_date, slot) WHERE status = 'Booked' DO NOTHING
+               RETURNING id""",
+            (attendee, day.isoformat(), slot),
+        )
+        if not inserted:
             return show_schedule(day, slot, attendee, "That time is already booked. Choose another slot.", 409)
         return redirect(url_for("schedule", date=day.isoformat(), message="booked"), code=303)
 
@@ -166,17 +161,16 @@ def create_app(database_path=None):
         if error:
             return show_booking(booking, day.isoformat(), slot, error, 400)
 
-        connection = database()
-        try:
-            with connection:
-                result = connection.execute(
-                    "UPDATE bookings SET booking_date = ?, slot = ? WHERE id = ? AND status = 'Booked'",
-                    (day.isoformat(), slot, booking_id),
-                )
-        except sqlite3.IntegrityError:
-            return show_booking(booking, day.isoformat(), slot, "That time is already booked. Choose another slot.", 409)
-        if result.rowcount == 0:
-            return show_booking(get_booking(booking_id), error="This appointment was already cancelled.", status=409)
+        result = database()(
+            """UPDATE OR IGNORE bookings SET booking_date = ?, slot = ?
+               WHERE id = ? AND status = 'Booked' RETURNING id""",
+            (day.isoformat(), slot, booking_id),
+        )
+        if not result:
+            current = get_booking(booking_id)
+            if current["status"] == "Cancelled":
+                return show_booking(current, error="This appointment was already cancelled.", status=409)
+            return show_booking(current, day.isoformat(), slot, "That time is already booked. Choose another slot.", 409)
         return redirect(url_for("schedule", date=day.isoformat(), message="rescheduled"), code=303)
 
     @app.post("/bookings/<int:booking_id>/cancel")
@@ -184,15 +178,14 @@ def create_app(database_path=None):
         booking = get_booking(booking_id)
         if not is_upcoming(booking):
             return show_booking(booking, error="Only upcoming appointments can be cancelled.", status=409)
-        connection = database()
-        with connection:
-            result = connection.execute(
-                "UPDATE bookings SET status = 'Cancelled' WHERE id = ? AND status = 'Booked'",
-                (booking_id,),
-            )
-        if result.rowcount == 0:
+        result = database()(
+            """UPDATE bookings SET status = 'Cancelled' WHERE id = ? AND status = 'Booked'
+               RETURNING booking_date""",
+            (booking_id,),
+        )
+        if not result:
             return show_booking(get_booking(booking_id), error="This appointment was already cancelled.", status=409)
-        return redirect(url_for("schedule", date=booking["booking_date"], message="cancelled"), code=303)
+        return redirect(url_for("schedule", date=result[0]["booking_date"], message="cancelled"), code=303)
 
     @app.cli.command("seed-demo")
     def seed_demo():
@@ -204,19 +197,23 @@ def create_app(database_path=None):
             ("Isha Patel", "14:00", "Booked"),
             ("Dev Sen", "15:30", "Cancelled"),
         )
-        connection = database()
-        with connection:
-            connection.executemany(
+        execute = database()
+        for name, slot, status in examples:
+            execute(
                 """INSERT OR IGNORE INTO bookings (attendee, booking_date, slot, status)
                    SELECT ?, ?, ?, ? WHERE NOT EXISTS (
                        SELECT 1 FROM bookings WHERE attendee = ? AND booking_date = ? AND slot = ?
                    )""",
-                [(name, day, slot, status, name, day, slot) for name, slot, status in examples],
+                (name, day, slot, status, name, day, slot),
             )
         click.echo(f"Demo schedule: http://127.0.0.1:5000/?date={day}")
 
     return app
 
 
+app = Flask(__name__)
+configure_app(app)
+
+
 if __name__ == "__main__":
-    create_app().run(host="127.0.0.1", port=5000)
+    app.run(host="127.0.0.1", port=5000)
