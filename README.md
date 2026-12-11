@@ -25,6 +25,22 @@ Import this repository using Vercel's Flask framework preset. Connect a Turso da
 - **SQLite** stores appointments and enforces one active booking per date and time. A cancellation keeps the booking record for reporting and frees the slot.
 - **Daily reporting** counts booked and cancelled entries for the selected date. The available count uses the fixed schedule, excluding occupied and elapsed slots.
 
+## Automated booking tests
+
+From this project folder, run the tests with Python's built-in `unittest` runner.
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Flask's test client submits the booking forms directly to the app. Each test starts with a new temporary SQLite database, which is removed at the end of the test.
+
+| Test | What it checks |
+| --- | --- |
+| Save a booking | Book 09:00, start a fresh app instance, and check that the booking still appears. |
+| Reject a double booking | Submit two requests for 09:00. The second gets a conflict message and the first stays booked. |
+| Free a cancelled slot | Cancel the first booking, check its status, and verify that another person can book 09:00. |
+
 ## Manual checks to try
 
 Use a future date and fictional names so that every slot starts in the future.
